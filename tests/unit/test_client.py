@@ -234,6 +234,8 @@ CASES = [
     Case("entity.list", "GET /entities/posts", kwargs={"limit": 5}, query={"limit": "5"}, reply=PAGE),
     Case("entity.get_full_list", "GET /entities/posts", kwargs={"sort": "title"},
          query={"limit": "100", "sort": "title"}, reply=PAGE, result=[RECORD]),
+    Case("entity.get_one", "GET /entities/posts/a%20b%2Fc%3Fd%23e%25", ("a b/c?d#e%",),
+         kwargs={"fields": "id,title"}, query={"fields": "id,title"}, reply=RECORD),
     Case("entity.get_one", "GET /entities/posts/r1", ("r1",), reply=RECORD),
     Case("entity.get_one", "GET /entities/posts/r1", ("r1",),
          kwargs={"fields": "title", "expand": "author"},
@@ -262,6 +264,12 @@ CASES = [
          body={"expr": "@record.owner == @auth.id", "record": True,
                "fields": [{"name": "owner"}], "userFields": [{"name": "email"}]}),
 
+    Case("files.get", "GET /files/my%20docs/na%C3%AFve%20%231.txt", ("my docs", "naïve #1.txt"), reply=IMAGE),
+    Case("files.get_custom", "GET /files/@scripts/a%2Fb%2520", ("a/b%20",), reply=IMAGE),
+    Case("admins.get", "GET /sys/admins/a%2Fb", ("a/b",)),
+    Case("schemas.get", "GET /schemas/a%23b", ("a#b",)),
+    Case("realtime.delete_channel", "DELETE /realtime/channels/a%3Fb", ("a?b",)),
+    Case("sys.backup", "GET /sys/backups/a%2Bb", ("a+b",)),
     Case("files.get", "GET /files/posts/a.png", ("posts", "a.png"), reply=IMAGE),
     Case("files.patch_rules", "PATCH /files/posts/a.png", ("posts", "a.png", RULES), body=RULES),
     Case("files.list_custom", "GET /files", reply=[{"filename": "a.png"}]),
@@ -346,6 +354,14 @@ class ContractTests(ServerTestCase):
                 if not name.startswith("_") and name not in skip:
                     public.add(f"{service}.{name}")
         self.assertEqual(public, {case.call for case in CASES})
+
+    def test_entity_names_are_encoded_once(self):
+        mb = self.client()
+        self.route("GET /entities/a%2Fb/1", RECORD)
+        self.assertEqual(mb.entity("a/b").get_one("1"), RECORD)
+        self.route("POST /auth/a%2Fb/login", SESSION)
+        mb.auth("a/b").login(*CREDS)
+        self.assertEqual(mb.refresh_path, "/auth/a%2Fb/refresh")
 
     def test_fake_server_rejects_unknown_routes(self):
         self.route("GET /schemas")
@@ -530,6 +546,8 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(mb.api_url("/api/v1/health"), f"{api}/health")
         self.assertEqual(mb.file_url("posts", "a.png"), f"{api}/files/posts/a.png")
         self.assertEqual(mb.files.url("posts", "a.png"), f"{api}/files/posts/a.png")
+        self.assertEqual(mb.files.url("a/b", "naïve ?.txt"), f"{api}/files/a%2Fb/na%C3%AFve%20%3F.txt")
+        self.assertEqual(mb.auth("a/b").oauth_authorize_url("p#1"), f"{api}/auth/a%2Fb/oauth/authorize/p%231")
         self.assertEqual(users.password_reset_url("t 1"), f"{api}{A}/password-reset?token=t+1")
         self.assertEqual(users.oauth_authorize_url("google"), f"{api}{A}/oauth/authorize/google")
         self.assertEqual(users.oauth_authorize_url("google", "https://app.example/cb"),

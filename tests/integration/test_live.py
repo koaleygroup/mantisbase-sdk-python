@@ -161,17 +161,21 @@ class LiveTests(unittest.TestCase):
                 ],
                 "rules": PUBLIC_RULES,
             })
-        created = self.mb.entity("docs").create(
-            {"title": "Spec"},
-            files={"attachment": ("note.txt", b"hello-file", "text/plain")},
-        )
-        filename = str(created.get("attachment") or "")
-        self.assertTrue(filename)
-        body = self.mb.files.get("docs", filename)
-        if isinstance(body, bytes):
-            self.assertIn(b"hello-file", body)
-        else:
-            self.assertIn("hello-file", str(body))
+        for name in ("note.txt", "naïve.txt"):
+            with self.subTest(name=name):
+                created = self.mb.entity("docs").create(
+                    {"title": "Spec"},
+                    files={"attachment": (name, b"hello-file", "text/plain")},
+                )
+                filename = str(created.get("attachment") or "")
+                self.assertTrue(filename)
+                if not name.isascii():
+                    self.assertFalse(filename.isascii())
+                body = self.mb.files.get("docs", filename)
+                if isinstance(body, bytes):
+                    self.assertIn(b"hello-file", body)
+                else:
+                    self.assertIn("hello-file", str(body))
 
     def test_multipart_field_types(self):
         types = {"title": "string", "count": "int", "ratio": "double", "active": "bool",
