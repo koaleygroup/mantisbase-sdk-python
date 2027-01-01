@@ -552,8 +552,11 @@ class AdminService:
     def setup(self, body: dict[str, Any]):
         return self.client.send("POST", "/sys/admins/setup", body=body)
 
-    def list(self):
-        return self.client.send("GET", "/sys/admins")
+    def list(self, limit: int | None = None, after: str | None = None, filter: Any = None):
+        query: dict[str, Any] = {"limit": limit, "after": after}
+        if filter is not None:
+            query["filter"] = filter if isinstance(filter, str) else json.dumps(filter)
+        return self.client.send("GET", "/sys/admins", query=query)
 
     def create(self, body: dict[str, Any]):
         return self.client.send("POST", "/sys/admins", body=body)
@@ -829,17 +832,19 @@ class SysService:
     def patch_settings(self, body: dict[str, Any]):
         return self.client.settings.update(body)
 
-    def smtp_test(self, body: dict[str, Any] | None = None):
-        email = (body or {}).get("email") if isinstance(body, dict) else None
-        if email:
-            return self.client.settings.smtp_test(str(email))
-        return self.client.send("POST", "/sys/settings/smtp/test", body=body or {})
+    def smtp_test(self, email: str):
+        return self.client.settings.smtp_test(email)
 
-    def check_update(self):
-        return self.client.send("GET", "/sys/update")
+    def check_update(self, pre: bool | None = None):
+        return self.client.send("GET", "/sys/update", query={"pre": "1" if pre else None})
 
-    def apply_update(self):
-        return self.client.send("POST", "/sys/update")
+    def apply_update(self, pre: bool | None = None, force: bool | None = None):
+        body: dict[str, Any] = {}
+        if pre is not None:
+            body["pre"] = pre
+        if force is not None:
+            body["force"] = force
+        return self.client.send("POST", "/sys/update", body=body or None)
 
     def api_keys(self):
         return self.client.send("GET", "/sys/api-keys")
