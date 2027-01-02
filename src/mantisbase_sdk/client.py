@@ -585,12 +585,22 @@ class EntityService:
     def get_full_list(self, **kwargs):
         items = []
         after = kwargs.get("after")
+        limit = kwargs.get("limit")
+        if limit is None:
+            limit = 100
+        seen = {after} if after else set()
         while True:
-            page = self.get_list(**{**kwargs, "after": after, "limit": kwargs.get("limit") or 100})
+            page = self.get_list(**{**kwargs, "after": after, "limit": limit})
             items.extend(page.get("items") or [])
-            if not page.get("has_more") or not page.get("cursor"):
+            if not page.get("has_more"):
                 break
-            after = page["cursor"]
+            cursor = page.get("cursor")
+            if not cursor:
+                raise RuntimeError("Pagination has more results but no cursor")
+            if cursor in seen:
+                raise RuntimeError("Pagination cursor did not advance")
+            seen.add(cursor)
+            after = cursor
         return items
 
     def get_one(self, id: str, fields: str | None = None, expand: str | None = None):
